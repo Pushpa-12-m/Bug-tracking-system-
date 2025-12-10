@@ -1,0 +1,455 @@
+import java.awt.*;
+import java.awt.event.*;
+import java.util.*;
+
+// --------------------------------------------------
+// ENUM FOR BUG STATUS
+// --------------------------------------------------
+enum BugStatus {
+    OPEN, IN_PROGRESS, FIXED, CLOSED
+}
+
+// --------------------------------------------------
+// BUG CLASS
+// --------------------------------------------------
+class Bug {
+    private String id, title, description, reporter, assignedTo, remarks;
+    private BugStatus status;
+
+    public Bug(String id, String title, String description, String reporter) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.reporter = reporter;
+        this.assignedTo = "Unassigned";
+        this.status = BugStatus.OPEN;
+        this.remarks = "No remarks yet.";
+    }
+
+    public String getId() { return id; }
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public String getReporter() { return reporter; }
+    public String getAssignedTo() { return assignedTo; }
+    public BugStatus getStatus() { return status; }
+    public String getRemarks() { return remarks; }
+
+    public void assign(String developer) {
+        this.assignedTo = developer;
+        this.status = BugStatus.IN_PROGRESS;
+        this.remarks = "Bug assigned to " + developer;
+    }
+
+    public void updateStatus(BugStatus newStatus, String remarks) {
+        this.status = newStatus;
+        this.remarks = remarks;
+    }
+
+    @Override
+    public String toString() {
+        return "ID: " + id + " | " + title + " | Reporter: " + reporter +
+               " | Assigned: " + assignedTo + " | Status: " + status;
+    }
+}
+
+// --------------------------------------------------
+// BUG TRACKER STORAGE
+// --------------------------------------------------
+class BugTracker {
+    private Map<String, Bug> bugs = new HashMap<>();
+
+    public boolean reportBug(Bug bug) {
+        if (bugs.containsKey(bug.getId())) return false;
+        bugs.put(bug.getId(), bug);
+        return true;
+    }
+
+    public boolean assignBug(String id, String developer) {
+        Bug bug = bugs.get(id);
+        if (bug == null) return false;
+        bug.assign(developer);
+        return true;
+    }
+
+    public boolean updateBugStatus(String id, BugStatus newStatus, String remarks) {
+        Bug bug = bugs.get(id);
+        if (bug == null) return false;
+        bug.updateStatus(newStatus, remarks);
+        return true;
+    }
+
+    public Bug getBug(String id) { return bugs.get(id); }
+
+    public java.util.List<Bug> getAllBugs() {
+        return new ArrayList<>(bugs.values());
+    }
+}
+
+// --------------------------------------------------
+// LOGIN DIALOG
+// --------------------------------------------------
+class LoginDialog extends Dialog {
+    private TextField userField, passField;
+    private boolean loginSuccess = false;
+    private int attempts = 0;
+
+    public LoginDialog(Frame parent) {
+        super(parent, "Login", true);
+        setLayout(new GridLayout(3, 2, 10, 10));
+        setSize(300, 150);
+        centerWindow(this, parent);
+
+        add(new Label("Username:"));
+        userField = new TextField();
+        add(userField);
+
+        add(new Label("Password:"));
+        passField = new TextField();
+        passField.setEchoChar('*');
+        add(passField);
+
+        Button loginBtn = new Button("Login");
+        Button cancelBtn = new Button("Cancel");
+
+        loginBtn.addActionListener(e -> checkLogin());
+        cancelBtn.addActionListener(e -> { loginSuccess = false; dispose(); });
+
+        add(loginBtn);
+        add(cancelBtn);
+
+        addWindowListener(new WindowAdapter() {
+            public void windowClosing(WindowEvent e) {
+                loginSuccess = false;
+                dispose();
+            }
+        });
+    }
+
+    private void checkLogin() {
+        if (userField.getText().equals("admin") && passField.getText().equals("1234")) {
+            loginSuccess = true;
+            dispose();
+        } else {
+            attempts++;
+            if (attempts >= 3) {
+                showMessage("Too many failed attempts!");
+                dispose();
+            } else {
+                showMessage("Invalid credentials. Attempts left: " + (3 - attempts));
+                passField.setText("");
+            }
+        }
+    }
+
+    private void showMessage(String msg) {
+        Dialog d = new Dialog(this, "Message", true);
+        d.setLayout(new FlowLayout());
+        d.add(new Label(msg));
+
+        Button ok = new Button("OK");
+        ok.addActionListener(e -> d.dispose());
+        d.add(ok);
+
+        d.setSize(250, 100);
+        centerWindow(d, this);
+        d.setVisible(true);
+    }
+
+    public boolean isLoginSuccess() { return loginSuccess; }
+
+    private static void centerWindow(Window w, Window parent) {
+        int x = parent.getX() + (parent.getWidth() - w.getWidth()) / 2;
+        int y = parent.getY() + (parent.getHeight() - w.getHeight()) / 2;
+        w.setLocation(x, y);
+    }
+}
+
+// --------------------------------------------------
+// MAIN GUI FRAME
+// --------------------------------------------------
+public class BugTrackerGUI extends Frame {
+    private BugTracker tracker;
+    private TextArea displayArea;
+
+    public BugTrackerGUI() {
+        super("Bug Tracking System");
+        tracker = new BugTracker();
+
+        setSize(800, 600);
+        setLocationRelativeToScreen();
+        setLayout(new BorderLayout(10, 10));
+
+        // -------------------------------------
+        // BUTTON PANEL
+        // -------------------------------------
+        Panel buttonPanel = new Panel(new GridLayout(2, 3, 10, 10));
+
+        Button reportBtn = new Button("Report Bug");
+        Button assignBtn = new Button("Assign Bug");
+        Button updateBtn = new Button("Update Status");
+        Button trackBtn = new Button("Track Bug");
+        Button listBtn = new Button("List All Bugs");
+        Button exitBtn = new Button("Exit");
+
+        reportBtn.addActionListener(e -> showReportDialog());
+        assignBtn.addActionListener(e -> showAssignDialog());
+        updateBtn.addActionListener(e -> showUpdateDialog());
+        trackBtn.addActionListener(e -> showTrackDialog());
+        listBtn.addActionListener(e -> listAllBugs());
+        exitBtn.addActionListener(e -> System.exit(0));
+
+        buttonPanel.add(reportBtn);
+        buttonPanel.add(assignBtn);
+        buttonPanel.add(updateBtn);
+        buttonPanel.add(trackBtn);
+        buttonPanel.add(listBtn);
+        buttonPanel.add(exitBtn);
+
+        add(buttonPanel, BorderLayout.NORTH);
+
+        // -------------------------------------
+        // DISPLAY AREA
+        // -------------------------------------
+        displayArea = new TextArea();
+        displayArea.setEditable(false);
+        add(displayArea, BorderLayout.CENTER);
+
+        addWindowListener(new WindowAdapter() {
+            public void windowClosing(WindowEvent e) {
+                System.exit(0);
+            }
+        });
+
+        displayArea.setText("Welcome to Bug Tracking System!");
+    }
+
+    // Utility for centering
+    private void setLocationRelativeToScreen() {
+        Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+        setLocation((screen.width - getWidth()) / 2, (screen.height - getHeight()) / 2);
+    }
+
+    private void showMessage(String msg) {
+        Dialog d = new Dialog(this, "Message", true);
+        d.setLayout(new FlowLayout());
+        d.add(new Label(msg));
+
+        Button ok = new Button("OK");
+        ok.addActionListener(e -> d.dispose());
+        d.add(ok);
+
+        d.setSize(250, 120);
+        d.setLocationRelativeTo(this);
+        d.setVisible(true);
+    }
+
+    // --------------------------------------------------
+    // REPORT BUG DIALOG
+    // --------------------------------------------------
+    private void showReportDialog() {
+        Dialog d = new Dialog(this, "Report Bug", true);
+        d.setLayout(new GridLayout(5, 2, 10, 10));
+        d.setSize(400, 250);
+        d.setLocationRelativeTo(this);
+
+        TextField idField = new TextField();
+        TextField titleField = new TextField();
+        TextField descField = new TextField();
+        TextField reporterField = new TextField();
+
+        d.add(new Label("Bug ID:"));        d.add(idField);
+        d.add(new Label("Title:"));         d.add(titleField);
+        d.add(new Label("Description:"));   d.add(descField);
+        d.add(new Label("Reporter:"));      d.add(reporterField);
+
+        Button submitBtn = new Button("Submit");
+        submitBtn.addActionListener(e -> {
+            if (idField.getText().trim().isEmpty() ||
+                titleField.getText().trim().isEmpty() ||
+                descField.getText().trim().isEmpty() ||
+                reporterField.getText().trim().isEmpty()) {
+                showMessage("All fields are required!");
+                return;
+            }
+
+            Bug bug = new Bug(idField.getText(), titleField.getText(),
+                              descField.getText(), reporterField.getText());
+
+            if (tracker.reportBug(bug)) {
+                displayArea.setText("Bug Reported:\n" + bug.toString());
+                d.dispose();
+            } else {
+                showMessage("Bug ID already exists!");
+            }
+        });
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.addActionListener(e -> d.dispose());
+
+        d.add(submitBtn);
+        d.add(cancelBtn);
+        d.setVisible(true);
+    }
+
+    // --------------------------------------------------
+    // ASSIGN BUG DIALOG
+    // --------------------------------------------------
+    private void showAssignDialog() {
+        Dialog d = new Dialog(this, "Assign Bug", true);
+        d.setLayout(new GridLayout(3, 2, 10, 10));
+        d.setSize(350, 150);
+        d.setLocationRelativeTo(this);
+
+        TextField idField = new TextField();
+        TextField devField = new TextField();
+
+        d.add(new Label("Bug ID:"));    d.add(idField);
+        d.add(new Label("Developer:")); d.add(devField);
+
+        Button assignBtn = new Button("Assign");
+        assignBtn.addActionListener(e -> {
+            if (idField.getText().trim().isEmpty() ||
+                devField.getText().trim().isEmpty()) {
+                showMessage("All fields required!");
+                return;
+            }
+
+            if (tracker.assignBug(idField.getText(), devField.getText())) {
+                displayArea.setText("Bug Assigned!");
+                d.dispose();
+            } else {
+                showMessage("Bug not found!");
+            }
+        });
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.addActionListener(e -> d.dispose());
+
+        d.add(assignBtn);
+        d.add(cancelBtn);
+        d.setVisible(true);
+    }
+
+    // --------------------------------------------------
+    // UPDATE STATUS DIALOG
+    // --------------------------------------------------
+    private void showUpdateDialog() {
+        Dialog d = new Dialog(this, "Update Status", true);
+        d.setLayout(new GridLayout(4, 2, 10, 10));
+        d.setSize(350, 200);
+        d.setLocationRelativeTo(this);
+
+        TextField idField = new TextField();
+        Choice statusChoice = new Choice();
+        statusChoice.add("OPEN");
+        statusChoice.add("IN_PROGRESS");
+        statusChoice.add("FIXED");
+        statusChoice.add("CLOSED");
+
+        TextField remarksField = new TextField();
+
+        d.add(new Label("Bug ID:"));   d.add(idField);
+        d.add(new Label("Status:"));   d.add(statusChoice);
+        d.add(new Label("Remarks:"));  d.add(remarksField);
+
+        Button updateBtn = new Button("Update");
+        updateBtn.addActionListener(e -> {
+            if (idField.getText().trim().isEmpty() ||
+                remarksField.getText().trim().isEmpty()) {
+                showMessage("All fields required!");
+                return;
+            }
+
+            BugStatus newStatus = BugStatus.valueOf(statusChoice.getSelectedItem());
+
+            if (tracker.updateBugStatus(idField.getText(), newStatus, remarksField.getText())) {
+                displayArea.setText("Status Updated!");
+                d.dispose();
+            } else {
+                showMessage("Bug not found!");
+            }
+        });
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.addActionListener(e -> d.dispose());
+
+        d.add(updateBtn);
+        d.add(cancelBtn);
+        d.setVisible(true);
+    }
+
+    // --------------------------------------------------
+    // TRACK BUG
+    // --------------------------------------------------
+    private void showTrackDialog() {
+        Dialog d = new Dialog(this, "Track Bug", true);
+        d.setLayout(new GridLayout(2, 2, 10, 10));
+        d.setSize(300, 120);
+        d.setLocationRelativeTo(this);
+
+        TextField idField = new TextField();
+        d.add(new Label("Bug ID:")); d.add(idField);
+
+        Button trackBtn = new Button("Track");
+        trackBtn.addActionListener(e -> {
+            Bug bug = tracker.getBug(idField.getText());
+            if (bug != null) {
+                displayArea.setText(
+                    "Bug Details:\n" +
+                    "ID: " + bug.getId() + "\n" +
+                    "Title: " + bug.getTitle() + "\n" +
+                    "Description: " + bug.getDescription() + "\n" +
+                    "Reporter: " + bug.getReporter() + "\n" +
+                    "Assigned To: " + bug.getAssignedTo() + "\n" +
+                    "Status: " + bug.getStatus() + "\n" +
+                    "Remarks: " + bug.getRemarks()
+                );
+                d.dispose();
+            } else {
+                showMessage("Bug not found!");
+            }
+        });
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.addActionListener(e -> d.dispose());
+
+        d.add(trackBtn);
+        d.add(cancelBtn);
+
+        d.setVisible(true);
+    }
+
+    // --------------------------------------------------
+    // LIST ALL BUGS
+    // --------------------------------------------------
+    private void listAllBugs() {
+        java.util.List<Bug> bugs = tracker.getAllBugs();
+        if (bugs.isEmpty()) {
+            displayArea.setText("No bugs reported yet.");
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder("All Bugs:\n\n");
+        for (Bug bug : bugs) sb.append(bug).append("\n");
+        displayArea.setText(sb.toString());
+    }
+
+    // --------------------------------------------------
+    // MAIN METHOD
+    // --------------------------------------------------
+    public static void main(String[] args) {
+        EventQueue.invokeLater(() -> {
+            BugTrackerGUI app = new BugTrackerGUI();
+
+            LoginDialog login = new LoginDialog(app);
+            login.setVisible(true);
+
+            if (login.isLoginSuccess()) {
+                app.setVisible(true);
+            } else {
+                System.out.println("Login failed. Exiting...");
+                System.exit(0);
+            }
+        });
+    }
+}
